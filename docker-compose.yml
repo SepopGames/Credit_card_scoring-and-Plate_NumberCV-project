@@ -1,0 +1,63 @@
+version: "3.8"
+services:
+  anpr_api:
+    build:
+      context: .
+      dockerfile: PlateApp/Inference/Dockerfile
+    container_name: anpr_api
+    ports: ["8000:8000"]
+    volumes:
+      - ./PlateApp/Inference/detect_weights:/app/detect_weights:ro
+      - ./PlateApp/Inference/crnn_weights:/app/crnn_weights:ro
+      - ./PlateApp/Inference/static:/app/static
+    restart: unless-stopped
+
+  scoring_api:
+    build:
+      context: .
+      dockerfile: credit_card/Dockerfile
+    container_name: scoring_api
+    ports: ["9000:9000"]
+    restart: unless-stopped
+
+  ui_landing:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    container_name: ui_landing
+    environment:
+      - API_URL_ANPR=http://anpr_api:8000
+      - API_URL_SCORE=http://scoring_api:9000
+    command: ["streamlit","run","landing.py","--server.port","8501","--server.address","0.0.0.0","--server.enableCORS","false","--server.enableXsrfProtection","false"]
+    ports: ["8501:8501"]
+    depends_on: [anpr_api, scoring_api]
+    restart: unless-stopped
+
+  ui_scoring:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    container_name: ui_scoring
+    environment:
+      - API_URL_SCORE=http://scoring_api:9000
+    command: ["streamlit","run","credit_card/app.py","--server.port","8502","--server.address","0.0.0.0","--server.enableCORS","false","--server.enableXsrfProtection","false"]
+    ports: ["8502:8502"]
+    depends_on: [scoring_api]
+    restart: unless-stopped
+
+  ui_anpr:
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    container_name: ui_anpr
+    environment:
+      - API_URL_ANPR=http://anpr_api:8000
+      - PUBLIC_API_URL_ANPR=http://91.240.84.173:8000  # локально; на VDS подставишь http://<IP_СЕРВЕРА>:8000 [web:75]
+    command: ["streamlit","run","PlateApp/Inference/AppPlate.py","--server.port","8503","--server.address","0.0.0.0","--server.enableCORS","false","--server.enableXsrfProtection","false"]
+    ports: ["8503:8503"]
+    volumes: ["./PlateApp/Inference:/app/PlateApp/Inference"]
+    depends_on: [anpr_api]
+    restart: unless-stopped
+    
+    
+    
